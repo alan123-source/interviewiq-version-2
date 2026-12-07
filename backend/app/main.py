@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI
 from app.db.dependencies import get_db
 
 from app.routers.user import router as user_router
+from app.routers.resume import router as resume_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -17,6 +18,7 @@ app = FastAPI(
 )
 
 app.include_router(user_router)
+app.include_router(resume_router)
 
 
 @app.get("/")
