@@ -4,6 +4,8 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.repositories import resume_repository
+from pypdf import PdfReader
+from app.services.resume_ai_service import parse_resume_with_ai
 
 
 UPLOAD_DIR = Path("storage/resumes")
@@ -83,6 +85,25 @@ def get_user_resumes(
         user_id=user_id,
     )
 
+    ##get particular resume #
+
+def get_user_resume(
+    db: Session,
+    user_id: int,
+    resume_id: int,
+):
+    resume = resume_repository.get_resume_by_id(
+        db=db,
+        resume_id=resume_id,
+    )
+
+    if resume is None or resume.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resume not found",
+        )
+
+    return resume
 
 def delete_user_resume(
     db: Session,
@@ -108,4 +129,88 @@ def delete_user_resume(
     resume_repository.delete_resume(
         db=db,
         resume=resume,
+    )
+
+def extract_resume_text(
+    db: Session,
+    user_id: int,
+    resume_id: int,
+):
+    resume = resume_repository.get_resume_by_id(
+        db=db,
+        resume_id=resume_id,
+    )
+
+    # Verify resume exists and belongs to the user
+    if resume is None or resume.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resume not found",
+        )
+
+    file_path = Path(resume.file_path)
+
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resume file not found",
+        )
+
+    try:
+        reader = PdfReader(str(file_path))
+
+        extracted_text = "\n".join(
+            page.extract_text() or ""
+            for page in reader.pages
+        ).strip()
+
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unable to read PDF file",
+        )
+
+    if not extracted_text:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No readable text found in this PDF",
+        )
+
+    return resume_repository.update_resume_extracted_text(
+        db=db,
+        resume=resume,
+        extracted_text=extracted_text,
+    )
+
+def process_resume_with_ai(
+    db:Session,
+    user_id:int,
+    resume_id:int,
+):
+    resume=resume_repository.get_resume_by_id(
+        db=db,
+        resume_id=resume_id,
+
+    )
+
+    if resume is None or resume.user_id!=user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resume not found",
+        )
+
+    if not resume.extracted_text:
+        raise HTTPException(
+            status_code=status.HTTTP_400_BAD_REQUEST,
+            detail="Extract resume text before AI processing",
+
+        )
+    ai_data=parse_resume_with_ai(
+        resume_text=resume.extracted_text
+    )
+
+    return resume_repository.update_resume_ai_data(
+        db=db,
+        resume=resume,
+        ai_data=ai_data.model_dump(),
     )

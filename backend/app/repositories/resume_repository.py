@@ -50,3 +50,30 @@ def delete_resume(
 ) -> None:
     db.delete(resume)
     db.commit()
+
+def update_resume_extracted_text(
+    db:Session,
+    resume:Resume,
+    extracted_text:str,
+
+) -> Resume:
+    resume.extracted_text=extracted_text
+    resume.status="processed"
+
+    db.commit()
+    db.refresh(resume)
+
+    return resume
+
+def update_resume_ai_data(
+    db:Session,
+    resume:Resume,
+    ai_data:dict,
+) -> Resume:
+    resume.ai_data=ai_data
+    resume.status="parsed"
+
+    db.commit()
+    db.refresh(resume)
+
+    return resume

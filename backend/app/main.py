@@ -1,15 +1,15 @@
-from fastapi import FastAPI
 
-from app.core.config import settings
-
+from fastapi import FastAPI, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from fastapi import Depends, FastAPI
 
+from app.core.config import settings
 from app.db.dependencies import get_db
 
 from app.routers.user import router as user_router
 from app.routers.resume import router as resume_router
+from app.routers.interview import router as interview_router
+from app.routers.question import router as question_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -19,6 +19,8 @@ app = FastAPI(
 
 app.include_router(user_router)
 app.include_router(resume_router)
+app.include_router(interview_router)
+app.include_router(question_router)
 
 
 @app.get("/")

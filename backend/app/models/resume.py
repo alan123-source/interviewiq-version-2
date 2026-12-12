@@ -1,5 +1,5 @@
-from sqlalchemy import DateTime, ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, ForeignKey, String, Text,JSON
+from sqlalchemy.orm import Mapped, mapped_column,relationship
 from sqlalchemy.sql import func
 
 from app.db.session import Base
@@ -41,4 +41,17 @@ class Resume(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+    ai_data:Mapped[dict | None] =mapped_column(
+        JSON,
+        nullable=True,
+    )
+
+    user:Mapped[list["User"]]=relationship(
+        back_populates="resumes",
+    )
+
+    interviews:Mapped[list["Interview"]]=relationship(
+        back_populates="resume",
     )

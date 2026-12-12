@@ -1,5 +1,5 @@
 from sqlalchemy import Boolean, DateTime, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column,relationship
 from sqlalchemy.sql import func
 
 from app.db.session import Base
@@ -34,4 +34,14 @@ class User(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+    interviews:Mapped[list["Interview"]]=relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    resumes:Mapped[list["Resume"]]=relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
