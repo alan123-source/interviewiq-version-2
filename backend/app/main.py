@@ -10,6 +10,10 @@ from app.routers.user import router as user_router
 from app.routers.resume import router as resume_router
 from app.routers.interview import router as interview_router
 from app.routers.question import router as question_router
+from app.routers.answer import router as answer_router
+from app.routers.interview_report import router as interview_report_router
+from app.routers.recommendation import router as recommendation_router
+from app.routers.analytics import router as analytics_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -21,6 +25,10 @@ app.include_router(user_router)
 app.include_router(resume_router)
 app.include_router(interview_router)
 app.include_router(question_router)
+app.include_router(answer_router)
+app.include_router(interview_report_router)
+app.include_router(recommendation_router)
+app.include_router(analytics_router)
 
 
 @app.get("/")

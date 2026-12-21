@@ -49,5 +49,8 @@ def decode_access_token(token: str) -> dict:
         token,
         settings.SECRET_KEY,
         algorithms=[settings.JWT_ALGORITHM],
+        options={
+            "require":["exp","sub"],
+        },
     )
     return payload

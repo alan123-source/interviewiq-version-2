@@ -29,6 +29,8 @@ def get_current_user(
             raise credentials_exception
 
         user_id = int(user_id)
+        if user_id <=0:
+            raise credentials_exception
 
     except (InvalidTokenError, ValueError, TypeError):
         raise credentials_exception

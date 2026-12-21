@@ -43,7 +43,7 @@ async def upload_resume(
 
     if len(contents) > MAX_FILE_SIZE:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="File size must not exceed 5 MB",
         )
 
@@ -201,7 +201,7 @@ def process_resume_with_ai(
 
     if not resume.extracted_text:
         raise HTTPException(
-            status_code=status.HTTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Extract resume text before AI processing",
 
         )

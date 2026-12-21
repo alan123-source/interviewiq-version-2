@@ -5,6 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.models.interview import Interview
 
+from app.models.answer import Answer
+from app.models.question import Question
+
 
 def create_interview(
     db: Session,
@@ -82,3 +85,40 @@ def delete_interview(
 ) -> None:
     db.delete(interview)
     db.commit()
+
+
+def get_completed_interviews_by_user(
+    db: Session,
+    user_id: int,
+) -> list[Interview]:
+    return (
+        db.query(Interview)
+        .filter(
+            Interview.user_id == user_id,
+            Interview.status == "completed",
+        )
+        .order_by(Interview.completed_at.asc())
+        .all()
+    )
+
+
+def get_evaluated_answers_by_user(
+    db: Session,
+    user_id: int,
+) -> list[Answer]:
+    return (
+        db.query(Answer)
+        .join(Answer.question)
+        .join(Question.interview)
+        .filter(
+            Interview.user_id == user_id,
+            Interview.status == "completed",
+            Answer.evaluation_status == "evaluated",
+            Answer.overall_score.isnot(None),
+        )
+        .order_by(
+            Interview.completed_at.asc(),
+            Question.order_index.asc(),
+        )
+        .all()
+    )

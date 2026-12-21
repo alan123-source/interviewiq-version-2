@@ -54,3 +54,9 @@ class Question(Base):
     interview: Mapped["Interview"] = relationship(
         back_populates="questions",
     )
+
+    answer: Mapped["Answer | None"] = relationship(
+    back_populates="question",
+    cascade="all, delete-orphan",
+    uselist=False,
+    )

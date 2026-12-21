@@ -4,7 +4,9 @@ from datetime import datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.repositories import interview_repository, resume_repository
+from app.repositories import (
+    interview_repository, resume_repository,answer_repository
+)
 from app.services.question_service import create_interview_questions
 from app.services.interview_ai_service import generate_interview_questions
 
@@ -168,6 +170,32 @@ def complete_user_interview(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Only in-progress interviews can be completed",
+        )
+
+    # Check submitted answers
+    answered_count = answer_repository.count_answers_by_interview(
+        db=db,
+        interview_id=interview_id,
+    )
+
+    # Check evaluated answers
+    evaluated_count = (
+        answer_repository.count_evaluated_answers_by_interview(
+            db=db,
+            interview_id=interview_id,
+        )
+    )
+
+    if answered_count < interview.total_questions:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Answer all interview questions before completing the interview",
+        )
+
+    if evaluated_count < interview.total_questions:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="All answers must be evaluated before completing the interview",
         )
 
     return interview_repository.update_interview_status(
