@@ -48,7 +48,7 @@ class Resume(Base):
         nullable=True,
     )
 
-    user:Mapped[list["User"]]=relationship(
+    user:Mapped["User"]=relationship(
         back_populates="resumes",
     )
 
