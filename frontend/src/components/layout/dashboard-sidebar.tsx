@@ -12,6 +12,7 @@ import {
   Settings,
   X,
 } from "lucide-react"
+import { LogoutButton } from "@/features/auth/components/logout-button"
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -107,6 +108,8 @@ export function DashboardSidebar({ open, onClose }: DashboardSidebarProps) {
             <Settings size={18} />
             Settings
           </Link>
+
+          <LogoutButton />
         </div>
       </aside>
     </>

@@ -1,12 +1,25 @@
-import type { User } from "@/types"
-
 export interface LoginCredentials {
   email: string
   password: string
 }
 
+export interface RegisterData {
+  name: string
+  email: string
+  password: string
+}
+
+// The signed-in user, exactly as returned by the backend (UserResponse schema).
+// This is not the profile model in "@/types", which has more fields.
+export interface AuthUser {
+  id: number
+  name: string
+  email: string
+  is_active: boolean
+}
+
 export interface AuthSession {
-  user: User
+  user: AuthUser
 }
 
 export type AuthStatus =
@@ -20,6 +33,7 @@ export interface AuthState {
 }
 
 export interface AuthService {
+  register(data: RegisterData): Promise<AuthSession>
   login(credentials: LoginCredentials): Promise<AuthSession>
   logout(): Promise<void>
   getSession(): Promise<AuthSession | null>

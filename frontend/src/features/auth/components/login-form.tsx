@@ -6,6 +6,8 @@ import Link from "next/link"
 import { z } from "zod"
 import { Eye, EyeOff } from "lucide-react"
 
+import { useLogin } from "../hooks/use-auth"
+
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
   password: z.string().min(1, "Password is required"),
@@ -24,7 +26,7 @@ export function LoginForm() {
   >({})
 
   const [showPassword, setShowPassword] = useState(false)
-  const [isSubmitted, setIsSubmitted] = useState(false)
+  const login = useLogin()
 
   function handleChange(
     field: keyof LoginFormValues,
@@ -40,11 +42,18 @@ export function LoginForm() {
       [field]: undefined,
     }))
 
-    setIsSubmitted(false)
+    // Clear an old API error without resetting a request that is in progress
+    if (login.isError) {
+      login.reset()
+    }
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (login.isPending) {
+      return
+    }
 
     const result = loginSchema.safeParse(values)
 
@@ -66,7 +75,7 @@ export function LoginForm() {
     }
 
     setErrors({})
-    setIsSubmitted(true)
+    login.mutate(result.data)
   }
 
   return (
@@ -162,18 +171,18 @@ export function LoginForm() {
 
       <button
         type="submit"
-        className="h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+        disabled={login.isPending}
+        className="h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        Log in
+        {login.isPending ? "Logging in…" : "Log in"}
       </button>
 
-      {isSubmitted && (
+      {login.isError && (
         <div
-          role="status"
-          className="rounded-lg border border-border bg-muted/50 p-3 text-sm text-muted-foreground"
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
         >
-          Form validation passed. Authentication will be connected
-          to the backend during the integration phase.
+          {login.error.message}
         </div>
       )}
     </form>

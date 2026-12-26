@@ -1,4 +1,3 @@
-
 from types import SimpleNamespace
 
 
@@ -13,9 +12,9 @@ def create_authenticated_user(client, email):
     )
 
     response = client.post(
-        "/users/login",
-        json={
-            "email": email,
+        "/users/token",
+        data={
+            "username": email,
             "password": "StrongPass123",
         },
     )

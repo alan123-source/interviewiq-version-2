@@ -1,9 +1,11 @@
 
 from fastapi import FastAPI, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.csrf import CSRF_HEADER_NAME, csrf_middleware
 from app.db.dependencies import get_db
 
 from app.routers.user import router as user_router
@@ -19,6 +21,17 @@ app = FastAPI(
     title=settings.APP_NAME,
     debug=settings.DEBUG,
     version="1.0.0",
+)
+
+# The middleware added last runs first: CORS must wrap CSRF
+# so that the browser can read a CSRF rejection.
+app.middleware("http")(csrf_middleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.FRONTEND_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", CSRF_HEADER_NAME],
 )
 
 app.include_router(user_router)

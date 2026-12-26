@@ -39,7 +39,7 @@ def register_user(db: Session, user_data: UserCreate) -> User:
 
     return create_user(db, new_user)
 
-def login_user(db: Session, login_data: UserLogin) -> User:
+def authenticate_user(db: Session, login_data: UserLogin) -> tuple[User, str]:
     user = get_user_by_email(db, login_data.email)
 
     if user is None or not verify_password(
@@ -58,6 +58,10 @@ def login_user(db: Session, login_data: UserLogin) -> User:
         )
 
     access_token=create_access_token(subject=str(user.id))
+    return user, access_token
+
+def login_user(db: Session, login_data: UserLogin) -> dict:
+    _, access_token = authenticate_user(db, login_data)
     return {
         "access_token":access_token,
         "token_type":"bearer",

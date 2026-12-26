@@ -1,4 +1,3 @@
-
 import os
 
 import pytest
@@ -22,6 +21,8 @@ if not TEST_DATABASE_URL:
         "TEST_DATABASE_URL environment variable is not configured."
     )
 
+
+TRUSTED_ORIGIN = "http://localhost:3000"
 
 test_engine = create_engine(
     TEST_DATABASE_URL,
@@ -76,7 +77,10 @@ def client(db):
     app.dependency_overrides[get_db] = override_get_db
 
     try:
-        with TestClient(app) as test_client:
+        # Registration and login require a trusted Origin, as a browser sends
+        with TestClient(
+            app, headers={"Origin": TRUSTED_ORIGIN}
+        ) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)

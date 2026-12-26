@@ -8,11 +8,22 @@ import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Eye, EyeOff } from "lucide-react"
 
+import { ApiError } from "@/lib/api/api-error"
+
+import { useRegister } from "../hooks/use-auth"
+
 const registerSchema = z
   .object({
-    name: z.string().trim().min(2, "Name must contain at least 2 characters"),
+    name: z
+      .string()
+      .trim()
+      .min(2, "Name must contain at least 2 characters")
+      .max(100, "Name must contain at most 100 characters"),
     email: z.string().trim().email("Enter a valid email address"),
-    password: z.string().min(8, "Password must contain at least 8 characters"),
+    password: z
+      .string()
+      .min(8, "Password must contain at least 8 characters")
+      .max(128, "Password must contain at most 128 characters"),
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((values) => values.password === values.confirmPassword, {
@@ -22,10 +33,19 @@ const registerSchema = z
 
 type RegisterFormValues = z.infer<typeof registerSchema>
 
+// True when registration worked but the automatic login did not
+function isAccountCreated(error: Error) {
+  return (
+    error instanceof ApiError &&
+    (error.details as { accountCreated?: boolean } | null)?.accountCreated ===
+      true
+  )
+}
+
 export function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [isSubmitted, setIsSubmitted] = useState(false)
+  const registration = useRegister()
 
   const {
     register,
@@ -41,11 +61,14 @@ export function RegisterForm() {
     },
   })
 
+  const isBusy = isSubmitting || registration.isPending
+
   function onSubmit(values: RegisterFormValues) {
-    // Temporary frontend-only flow.
-    // Real account creation will be connected during backend integration.
-    void values
-    setIsSubmitted(true)
+    if (registration.isPending) {
+      return
+    }
+
+    registration.mutate(values)
   }
 
   return (
@@ -201,19 +224,23 @@ export function RegisterForm() {
 
       <button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isBusy}
         className="h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        Create account
+        {isBusy ? "Creating account…" : "Create account"}
       </button>
 
-      {isSubmitted && (
+      {registration.isError && (
         <div
-          role="status"
-          className="rounded-lg border border-border bg-muted/50 p-3 text-sm text-muted-foreground"
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
         >
-          Registration form validated. Account creation will be connected
-          to the backend during the integration phase.
+          {registration.error.message}{" "}
+          {isAccountCreated(registration.error) && (
+            <Link href="/login" className="font-medium underline">
+              Go to login
+            </Link>
+          )}
         </div>
       )}
     </form>

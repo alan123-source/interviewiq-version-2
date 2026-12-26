@@ -3,11 +3,15 @@
 
 import { Menu } from "lucide-react"
 import Link from "next/link";
+import { useSession } from "@/features/auth/hooks/use-session"
 interface DashboardHeaderProps {
   onMenuClick: () => void
 }
 
 export function DashboardHeader({ onMenuClick }: DashboardHeaderProps) {
+  const { data: session } = useSession()
+  const name = session?.user.name ?? "User"
+
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
       <div className="flex items-center gap-3">
@@ -31,11 +35,11 @@ export function DashboardHeader({ onMenuClick }: DashboardHeaderProps) {
       >
       <div className="flex items-center gap-3">
         <div className="flex size-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
-          U
+          {name.charAt(0).toUpperCase()}
         </div>
 
         <div className="hidden sm:block">
-          <p className="text-sm font-medium text-slate-800">User</p>
+          <p className="text-sm font-medium text-slate-800">{name}</p>
           <p className="text-xs text-slate-500">Free account</p>
         </div>
       </div>

@@ -1,19 +1,13 @@
 "use client"
 
-import {useState} from "react"
-import {ResumeUpload} from "@/features/resumes/components/resume-upload"
-
-import {
-  mockResumes,
-  type ResumeItem,
-} from "@/features/resumes/services/resume-mock-data"
+import { useSession } from "@/features/auth/hooks/use-session"
+import { ResumeCard } from "@/features/resumes/components/resume-card"
+import { ResumeUpload } from "@/features/resumes/components/resume-upload"
+import { useResumes } from "@/features/resumes/hooks/use-resumes"
 
 export default function ResumesPage() {
+  const { data: session } = useSession()
 
-    const [resumes,setResumes]=useState<ResumeItem[]>(mockResumes)
-    function handleResumeUploaded(resume:ResumeItem){
-        setResumes((current)=>[resume, ...current])
-    }
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <div>
@@ -26,7 +20,8 @@ export default function ResumesPage() {
         </p>
       </div>
 
-     <ResumeUpload onUploaded={handleResumeUploaded}/>
+      {/* The key clears any selected file when the user changes */}
+      {session && <ResumeUpload key={session.user.id} />}
 
       <section className="space-y-4">
         <div>
@@ -39,72 +34,125 @@ export default function ResumesPage() {
           </p>
         </div>
 
-        <div className="space-y-3">
-          {resumes.map((resume) => (
-            <div
-              key={resume.id}
-              className="rounded-xl border border-gray-200 bg-white p-5"
-            >
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100">
-                    <span>PDF</span>
-                  </div>
-
-                  <div>
-                    <h3 className="font-medium text-gray-900">
-                      {resume.fileName}
-                    </h3>
-
-                    <p className="mt-1 text-sm text-gray-500">
-                      {resume.fileSize} · Uploaded{" "}
-                      {resume.uploadedAt}
-                    </p>
-                  </div>
-                </div>
-
-                <span
-                  className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                    resume.status === "analyzed"
-                      ? "bg-green-50 text-green-700"
-                      : resume.status === "processing"
-                        ? "bg-blue-50 text-blue-700"
-                        : resume.status === "failed"
-                          ? "bg-red-50 text-red-700"
-                          : "bg-gray-100 text-gray-600"
-                  }`}
-                >
-                  {resume.status.charAt(0).toUpperCase() +
-                    resume.status.slice(1)}
-                </span>
-              </div>
-
-              {resume.skills.length > 0 && (
-                <div className="mt-4 border-t border-gray-100 pt-4">
-                  <p className="mb-3 text-sm font-medium text-gray-700">
-                    Extracted Skills
-                  </p>
-
-                  <div className="flex flex-wrap gap-2">
-                    {resume.skills.map((skill) => (
-                      <span
-                        key={skill}
-                        className="rounded-md bg-gray-100 px-2.5 py-1 text-xs text-gray-700"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <p className="mt-3 text-sm text-gray-500">
-                {resume.summary}
-              </p>
-            </div>
-          ))}
-        </div>
+        <ResumeList />
       </section>
+    </div>
+  )
+}
+
+function ResumeList() {
+  const session = useSession()
+
+  if (session.isPending) {
+    return <Skeletons />
+  }
+
+  // Signed out
+  if (session.data === null) {
+    return <Notice message="Please log in to see your resumes." />
+  }
+
+  // The session never loaded. A failed refetch keeps the earlier session
+  if (session.data === undefined) {
+    return (
+      <Notice
+        isError
+        message={session.error?.message ?? "Unable to check your session."}
+        onRetry={() => session.refetch()}
+      />
+    )
+  }
+
+  return <AuthenticatedResumeList />
+}
+
+// Rendered only when there is a signed-in user
+function AuthenticatedResumeList() {
+  const resumes = useResumes()
+
+  // Cached data takes priority, so a failed refetch does not hide the list
+  if (!resumes.data) {
+    if (resumes.isError) {
+      return (
+        <Notice
+          isError
+          message={resumes.error.message}
+          onRetry={() => resumes.refetch()}
+        />
+      )
+    }
+
+    return <Skeletons />
+  }
+
+  return (
+    <div className="space-y-3">
+      {resumes.isError && (
+        <Notice
+          isError
+          message="Couldn't refresh your resumes. Showing the last loaded list."
+          onRetry={() => resumes.refetch()}
+        />
+      )}
+
+      {resumes.data.length === 0 ? (
+        <Notice message="No resumes yet. Your uploaded resumes will appear here." />
+      ) : (
+        resumes.data.map((resume) => (
+          <ResumeCard key={resume.id} resume={resume} />
+        ))
+      )}
+    </div>
+  )
+}
+
+function Notice({
+  message,
+  isError = false,
+  onRetry,
+}: {
+  message: string
+  isError?: boolean
+  onRetry?: () => void
+}) {
+  return (
+    <div
+      role={isError ? "alert" : undefined}
+      className="rounded-xl border border-gray-200 bg-white p-5 text-center"
+    >
+      <p className={`text-sm ${isError ? "text-red-600" : "text-gray-500"}`}>
+        {message}
+      </p>
+
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-3 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Retry
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Skeletons() {
+  return (
+    <div role="status" aria-label="Loading resumes" className="space-y-3">
+      {[0, 1].map((index) => (
+        <div
+          key={index}
+          className="flex animate-pulse items-start gap-3 rounded-xl border border-gray-200 bg-white p-5"
+        >
+          <div className="h-10 w-10 shrink-0 rounded-lg bg-gray-100" />
+
+          <div className="flex-1 space-y-2">
+            <div className="h-4 w-1/2 rounded bg-gray-100" />
+            <div className="h-3 w-1/4 rounded bg-gray-100" />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

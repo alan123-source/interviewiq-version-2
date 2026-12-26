@@ -1,5 +1,6 @@
 
 import { AuthPageShell } from "@/features/auth/components/auth-page-shell"
+import { GuestGuard } from "@/features/auth/components/guest-guard"
 import { LoginForm } from "@/features/auth/components/login-form"
 
 export default function LoginPage() {
@@ -11,7 +12,9 @@ export default function LoginPage() {
       footerLinkText="Create one"
       footerLinkHref="/register"
     >
-      <LoginForm />
+      <GuestGuard>
+        <LoginForm />
+      </GuestGuard>
     </AuthPageShell>
   )
 }

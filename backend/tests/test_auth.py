@@ -1,3 +1,7 @@
+from app.core.config import settings
+
+UNTRUSTED_ORIGIN = "https://evil.example"
+
 
 def test_user_registration_success(client):
     response = client.post(
@@ -58,20 +62,61 @@ def test_user_registration_short_password(client):
     assert response.status_code == 422
 
 
-def test_user_login_success(client):
-    client.post(
+def register_user(client, email, name="Login User"):
+    response = client.post(
         "/users/",
         json={
-            "name": "Login User",
-            "email": "loginuser@example.com",
+            "name": name,
+            "email": email,
             "password": "StrongPass123",
         },
     )
 
-    response = client.post(
+    assert response.status_code == 201
+
+
+def login_user(client, email):
+    return client.post(
         "/users/login",
         json={
-            "email": "loginuser@example.com",
+            "email": email,
+            "password": "StrongPass123",
+        },
+    )
+
+
+def test_user_login_success(client):
+    register_user(client, "loginuser@example.com")
+
+    response = login_user(client, "loginuser@example.com")
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "loginuser@example.com"
+
+    cookie_header = response.headers["set-cookie"].lower()
+
+    assert cookie_header.startswith(f"{settings.AUTH_COOKIE_NAME}=")
+    assert "httponly" in cookie_header
+    assert "samesite=lax" in cookie_header
+    assert "path=/" in cookie_header
+
+
+def test_user_login_does_not_expose_token(client):
+    register_user(client, "notoken@example.com")
+
+    response = login_user(client, "notoken@example.com")
+
+    assert set(response.json()) == {"id", "name", "email", "is_active"}
+    assert client.cookies[settings.AUTH_COOKIE_NAME] not in response.text
+
+
+def test_token_endpoint_returns_bearer_token(client):
+    register_user(client, "tokenuser@example.com")
+
+    response = client.post(
+        "/users/token",
+        data={
+            "username": "tokenuser@example.com",
             "password": "StrongPass123",
         },
     )
@@ -82,6 +127,7 @@ def test_user_login_success(client):
 
     assert "access_token" in data
     assert data["token_type"] == "bearer"
+    assert "set-cookie" not in response.headers
 
 
 def test_user_login_invalid_password(client):
@@ -103,6 +149,7 @@ def test_user_login_invalid_password(client):
     )
 
     assert response.status_code == 401
+    assert "set-cookie" not in response.headers
 
 
 def test_user_login_nonexistent_email(client):
@@ -133,15 +180,15 @@ def test_get_profile_with_token(client):
         },
     )
 
-    login_response = client.post(
-        "/users/login",
-        json={
-            "email": "profileuser@example.com",
+    token_response = client.post(
+        "/users/token",
+        data={
+            "username": "profileuser@example.com",
             "password": "StrongPass123",
         },
     )
 
-    token = login_response.json()["access_token"]
+    token = token_response.json()["access_token"]
 
     response = client.get(
         "/users/me",
@@ -152,3 +199,67 @@ def test_get_profile_with_token(client):
 
     assert response.status_code == 200
     assert response.json()["email"] == "profileuser@example.com"
+
+
+def test_get_profile_with_cookie(client):
+    register_user(client, "cookieuser@example.com")
+    login_user(client, "cookieuser@example.com")
+
+    response = client.get("/users/me")
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "cookieuser@example.com"
+
+
+def test_logout_clears_cookie(client):
+    register_user(client, "logoutuser@example.com")
+    login_user(client, "logoutuser@example.com")
+
+    csrf_token = client.get("/users/csrf").json()["csrf_token"]
+
+    response = client.post(
+        "/users/logout",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+
+    assert response.status_code == 204
+    assert "max-age=0" in response.headers["set-cookie"].lower()
+    assert settings.AUTH_COOKIE_NAME not in client.cookies
+    assert client.get("/users/me").status_code == 401
+
+
+def test_registration_rejects_untrusted_origin(client):
+    user_data = {
+        "name": "Test User",
+        "email": "evilorigin@example.com",
+        "password": "StrongPass123",
+    }
+
+    response = client.post(
+        "/users/",
+        json=user_data,
+        headers={"Origin": UNTRUSTED_ORIGIN},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Untrusted request origin"
+
+    # No account was created, so the same email can still register
+    assert client.post("/users/", json=user_data).status_code == 201
+
+
+def test_login_rejects_untrusted_origin(client):
+    register_user(client, "evillogin@example.com")
+
+    response = client.post(
+        "/users/login",
+        json={
+            "email": "evillogin@example.com",
+            "password": "StrongPass123",
+        },
+        headers={"Origin": UNTRUSTED_ORIGIN},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Untrusted request origin"
+    assert "set-cookie" not in response.headers

@@ -1,4 +1,3 @@
-
 def create_authenticated_user(client, email):
     client.post(
         "/users/",
@@ -10,9 +9,9 @@ def create_authenticated_user(client, email):
     )
 
     login_response = client.post(
-        "/users/login",
-        json={
-            "email": email,
+        "/users/token",
+        data={
+            "username": email,
             "password": "StrongPass123",
         },
     )

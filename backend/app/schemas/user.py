@@ -21,3 +21,6 @@ class UserLogin(BaseModel):
 class TokenResponse(BaseModel):
     access_token:str
     token_type:str
+
+class CsrfTokenResponse(BaseModel):
+    csrf_token:str
