@@ -26,6 +26,16 @@ app = FastAPI(
 # The middleware added last runs first: CORS must wrap CSRF
 # so that the browser can read a CSRF rejection.
 app.middleware("http")(csrf_middleware)
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.FRONTEND_ORIGINS,

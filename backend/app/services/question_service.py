@@ -108,6 +108,23 @@ def delete_user_question(
         )
 
         interview = question.interview
+        # Lock the interview so that it cannot change while we decide
+        db.refresh(interview, with_for_update=True)
+
+        if interview.status != "created" or interview.started_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Questions can only be deleted before an interview starts",
+            )
+
+        if len(question_repository.get_questions_by_interview(
+            db=db,
+            interview_id=interview.id,
+        )) <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An interview must keep at least one question",
+            )
 
         db.delete(question)
         db.flush()

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.db.dependencies import get_db
+from app.core.rate_limit import limit_per_user
 from app.core.auth import get_current_user
 from app.models.user import User
 from app.schemas.resume import ResumeResponse
@@ -76,6 +77,7 @@ def extract_resume_endpoint(
 
 @router.post(
     "/{resume_id}/parse",
+    dependencies=[limit_per_user("resume-parse", 20)],
     response_model=ResumeResponse,
 )
 def parse_resume_endpoint(

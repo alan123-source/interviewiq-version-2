@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     APP_NAME: str = "InterviewIQ API"
     APP_ENV: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     DATABASE_URL:str
     SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
@@ -22,6 +22,10 @@ class Settings(BaseSettings):
         "http://localhost:8000",
         "http://127.0.0.1:8000",
     ]
+
+    RATE_LIMIT_ENABLED: bool = True
+    # An evaluation still running after this long can be started again
+    EVALUATION_STALE_SECONDS: int = 300
 
     AUTH_COOKIE_NAME: str = "access_token"
     AUTH_COOKIE_SECURE: bool = False

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.db.dependencies import get_db
+from app.core.rate_limit import limit_per_user
 from app.core.auth import get_current_user
 from app.models.user import User
 from app.schemas.answer import (
@@ -69,6 +70,7 @@ def get_interview_answers(
 
 @router.post(
     "/{answer_id}/evaluate",
+    dependencies=[limit_per_user("answer-evaluate", 200)],
     response_model=AnswerResponse,
 )
 def evaluate_answer(
