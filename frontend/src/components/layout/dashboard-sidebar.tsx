@@ -10,6 +10,7 @@ import {
   History,
   ChartNoAxesCombined,
   Settings,
+  Lightbulb,
   X,
 } from "lucide-react"
 import { LogoutButton } from "@/features/auth/components/logout-button"
@@ -20,6 +21,7 @@ const navigation = [
   { name: "Interviews", href: "/dashboard/interviews/new", icon: MessagesSquare },
   { name: "History", href: "/dashboard/interviews/history", icon: History },
   { name: "Analytics", href: "/dashboard/analytics", icon: ChartNoAxesCombined },
+  { name: "Recommendations", href: "/dashboard/recommendations", icon: Lightbulb },
 ]
 
 interface DashboardSidebarProps {
@@ -101,7 +103,7 @@ export function DashboardSidebar({ open, onClose }: DashboardSidebarProps) {
 
         <div className="border-t border-slate-200 p-3">
           <Link
-            href="/settings"
+            href="/dashboard/profile"
             onClick={onClose}
             className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           >
