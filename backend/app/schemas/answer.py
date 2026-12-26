@@ -1,10 +1,17 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import field_validator, BaseModel, ConfigDict, Field
 
 
 class AnswerSubmit(BaseModel):
     answer_text: str = Field(min_length=1, max_length=10000)
+
+    @field_validator("answer_text")
+    @classmethod
+    def reject_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Must not be blank")
+        return value
 
 
 class AnswerResponse(BaseModel):

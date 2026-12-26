@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import field_validator, BaseModel, ConfigDict, Field
 
 
 class InterviewCreate(BaseModel):
@@ -11,6 +11,13 @@ class InterviewCreate(BaseModel):
     interview_type: Literal["Technical", "HR", "Behavioral", "Mixed"]
     resume_id: int | None = Field(default=None, gt=0)
     total_questions: int = Field(default=10, ge=1, le=50)
+
+    @field_validator("role")
+    @classmethod
+    def reject_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Must not be blank")
+        return value
 
 
 class InterviewResponse(BaseModel):

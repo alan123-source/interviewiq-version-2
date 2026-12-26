@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from fastapi.testclient import TestClient
 
+from app.core.rate_limit import limiter
 from app.db.dependencies import get_db
 from app.db.session import Base
 from app.main import app
@@ -48,6 +49,12 @@ def setup_test_database():
 
     Base.metadata.drop_all(bind=test_engine)
     test_engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    limiter.clear()
+    yield
 
 
 @pytest.fixture

@@ -10,6 +10,8 @@ from app.services.resume_ai_service import parse_resume_with_ai
 
 UPLOAD_DIR = Path("storage/resumes")
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
+MAX_FILENAME_LENGTH = 255  # size of the database column
+MAX_PDF_PAGES = 30
 
 
 async def upload_resume(
@@ -24,6 +26,12 @@ async def upload_resume(
             detail="Only PDF files are allowed",
         )
 
+    if len(file.filename) > MAX_FILENAME_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File name must not exceed 255 characters",
+        )
+
     # Validate content type
     if file.content_type != "application/pdf":
         raise HTTPException(
@@ -32,7 +40,8 @@ async def upload_resume(
         )
 
     # Read file contents
-    contents = await file.read()
+    # One byte over the limit is enough to know the file is too large
+    contents = await file.read(MAX_FILE_SIZE + 1)
 
     # Validate file size
     if not contents:
@@ -67,12 +76,18 @@ async def upload_resume(
     file_path.write_bytes(contents)
 
     # Save metadata in database
-    resume = resume_repository.create_resume(
-        db=db,
-        user_id=user_id,
-        original_filename=file.filename,
-        file_path=str(file_path),
-    )
+    try:
+        resume = resume_repository.create_resume(
+            db=db,
+            user_id=user_id,
+            original_filename=file.filename,
+            file_path=str(file_path),
+        )
+    except Exception:
+        # Do not leave a file that no database row points to
+        db.rollback()
+        file_path.unlink(missing_ok=True)
+        raise
 
     return resume
 
@@ -159,10 +174,19 @@ def extract_resume_text(
     try:
         reader = PdfReader(str(file_path))
 
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"PDF must not exceed {MAX_PDF_PAGES} pages",
+            )
+
         extracted_text = "\n".join(
             page.extract_text() or ""
             for page in reader.pages
         ).strip()
+
+    except HTTPException:
+        raise
 
     except Exception:
         raise HTTPException(

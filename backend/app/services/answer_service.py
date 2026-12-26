@@ -1,12 +1,26 @@
 
+from datetime import datetime, timedelta, timezone
+
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
+
+from app.core.config import settings
 
 from app.models.interview import Interview
 from app.models.question import Question
 from app.repositories import answer_repository
 from app.services.evaluation_ai_service import evaluate_interview_answer
 
+
+
+def _is_being_evaluated(answer) -> bool:
+    """False for an evaluation old enough to be considered interrupted."""
+    if answer.evaluation_status != "evaluating":
+        return False
+
+    age = datetime.now(timezone.utc) - answer.updated_at
+    return age < timedelta(seconds=settings.EVALUATION_STALE_SECONDS)
 
 
 def submit_user_answer(
@@ -62,7 +76,7 @@ def submit_user_answer(
             question_id=question_id,
         )
 
-        if (existing_answer and existing_answer.evaluation_status=="evaluating"):
+        if existing_answer and _is_being_evaluated(existing_answer):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Answer evaluation is currently in progress"
@@ -205,7 +219,7 @@ def evaluate_user_answer(
         )
 
         
-    if answer.evaluation_status=="evaluating":
+    if _is_being_evaluated(answer):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Answer evaluation is already in progress",
@@ -225,9 +239,15 @@ def evaluate_user_answer(
             detail="Interview is not currently in progress",
         )
 
+    claimed_at = None
+
     try:
         answer.evaluation_status = "evaluating"
+        # Set explicitly: a restarted evaluation does not change the status
+        answer.updated_at = func.now()
         db.commit()
+        db.refresh(answer)
+        claimed_at = answer.updated_at
 
         evaluation = evaluate_interview_answer(
             question=answer.question.question,
@@ -245,6 +265,17 @@ def evaluate_user_answer(
             + evaluation.clarity.score * 0.15
         )
 
+        # Discard the result if the answer changed or another attempt took over
+        db.refresh(answer, with_for_update=True)
+        if (
+            answer.evaluation_status != "evaluating"
+            or answer.updated_at != claimed_at
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The answer changed during evaluation. Please retry.",
+            )
+
         answer_repository.save_answer_evaluation(
             db=db,
             answer=answer,
@@ -257,19 +288,40 @@ def evaluate_user_answer(
 
         return answer
 
-    except Exception:
+    except HTTPException as error:
         db.rollback()
 
-        failed_answer = answer_repository.get_answer_by_id(
-            db=db,
-            answer_id=answer_id,
-        )
+        # A superseded attempt must leave the newer state alone
+        if error.status_code == status.HTTP_409_CONFLICT:
+            raise
 
-        if failed_answer is not None:
-            failed_answer.evaluation_status = "failed"
-            db.commit()
+        _mark_evaluation_failed(db, answer_id, claimed_at)
+        raise _evaluation_failed()
 
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Answer evaluation failed. You can retry evaluation.",
-        )
+    except Exception:
+        db.rollback()
+        _mark_evaluation_failed(db, answer_id, claimed_at)
+        raise _evaluation_failed()
+
+
+def _evaluation_failed() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail="Answer evaluation failed. You can retry evaluation.",
+    )
+
+
+def _mark_evaluation_failed(db: Session, answer_id: int, claimed_at) -> None:
+    failed_answer = answer_repository.get_answer_by_id_for_update(
+        db=db,
+        answer_id=answer_id,
+    )
+
+    if (
+        failed_answer is not None
+        and failed_answer.evaluation_status == "evaluating"
+        and failed_answer.updated_at == claimed_at
+    ):
+        failed_answer.evaluation_status = "failed"
+
+    db.commit()

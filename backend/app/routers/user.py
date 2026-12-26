@@ -18,6 +18,8 @@ from app.services.user_service import (
 from app.core.auth import get_current_user
 from app.core.config import settings
 from app.core.csrf import create_csrf_token
+from app.core.rate_limit import client_ip, limiter
+from pydantic import ValidationError
 from app.models.user import User
 from fastapi.security import OAuth2PasswordRequestForm
 
@@ -50,40 +52,51 @@ def get_csrf_token(
     response.headers["Cache-Control"] = "no-store"
     return {"csrf_token": create_csrf_token(access_token)}
 
+LOGIN_WINDOW = 15 * 60
+
+
+def _count_login_attempt(request: Request, email: str) -> str:
+    ip = client_ip(request)
+    limiter.hit(f"login-ip:{ip}", 50, LOGIN_WINDOW)
+    key = f"login:{ip}:{email.lower()}"
+    limiter.hit(key, 10, LOGIN_WINDOW)
+    return key
+
+
 @router.get("/{user_id}",response_model=UserResponse)
 def get_user_profile(
     user_id: int,
-    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    user = find_user_by_id(db, user_id)
-
-    if user is None:
+    # Users can read only their own record. Other IDs look like missing ones.
+    if user_id != current_user.id:
         raise HTTPException(
             status_code=404,
             detail="User not found",
         )
 
-    return {
-        "id": user.id,
-        "name": user.name,
-        "email": user.email,
-        "is_active": user.is_active,
-    }
+    return current_user
+
 
 @router.post("/", response_model=UserResponse, status_code=201)
 def create_user_account(
     user_data: UserCreate,
+    request: Request,
     db: Session = Depends(get_db),
 ):
+    limiter.hit(f"register:{client_ip(request)}", 10, 3600)
     return register_user(db, user_data)
 
 @router.post("/login", response_model=UserResponse)
 def login(
     login_data: UserLogin,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
 ):
+    attempts = _count_login_attempt(request, login_data.email)
     user, access_token = authenticate_user(db, login_data)
+    limiter.reset(attempts)
 
     response.set_cookie(
         key=settings.AUTH_COOKIE_NAME,
@@ -110,12 +123,24 @@ def logout(response: Response):
 
 @router.post("/token", response_model=TokenResponse)
 def get_token(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
-    login_data = UserLogin(
-        email=form_data.username,
-        password=form_data.password,
-    )
+    attempts = _count_login_attempt(request, form_data.username)
 
-    return login_user(db, login_data)
+    try:
+        login_data = UserLogin(
+            email=form_data.username,
+            password=form_data.password,
+        )
+    except ValidationError:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password",
+        )
+
+    token = login_user(db, login_data)
+    limiter.reset(attempts)
+
+    return token
