@@ -1,5 +1,9 @@
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+from app.core.rate_limit import limiter
+from app.repositories import recommendation_repository
 
 from app.models.interview import Interview
 from app.services.interview_report_service import generate_interview_report
@@ -35,14 +39,26 @@ def get_interview_recommendations(
             detail="Recommendations are available only for completed interviews",
         )
 
-    # 2. Retrieve the interview report
+    # 2. Reuse what was generated before
+    stored = recommendation_repository.get_by_interview(db, interview_id)
+
+    if stored is not None:
+        return {"interview_id": interview_id, **stored.data}
+
+    # 3. Retrieve the interview report
     report = generate_interview_report(
         db=db,
         user_id=user_id,
         interview_id=interview_id,
     )
 
-    # 3. Generate personalized recommendations
+    # Only generating counts towards the limit, not reading
+    limiter.hit(f"recommendations:{user_id}", 30, 3600)
+
+    # Return the database connection to the pool while the AI works
+    db.commit()
+
+    # 4. Generate personalized recommendations
     recommendations = generate_learning_recommendations(
         role=report["role"],
         difficulty=report["difficulty"],
@@ -53,9 +69,7 @@ def get_interview_recommendations(
         suggestions=report["suggestions"],
     )
 
-    # 4. Return the API response
-    return {
-        "interview_id": interview.id,
+    data = {
         "overall_score": report["average_score"],
         "recommendations": [
             item.model_dump()
@@ -63,3 +77,20 @@ def get_interview_recommendations(
         ],
         "general_advice": recommendations.general_advice,
     }
+
+    try:
+        recommendation_repository.create(db, interview_id, data)
+    except IntegrityError:
+        # Another request stored them first, or the interview was deleted
+        db.rollback()
+        stored = recommendation_repository.get_by_interview(db, interview_id)
+
+        if stored is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Interview not found",
+            )
+
+        data = stored.data
+
+    return {"interview_id": interview_id, **data}

@@ -249,12 +249,16 @@ def evaluate_user_answer(
         db.refresh(answer)
         claimed_at = answer.updated_at
 
-        evaluation = evaluate_interview_answer(
-            question=answer.question.question,
-            answer=answer.answer_text,
-            role=interview.role,
-            difficulty=interview.difficulty,
-        )
+        request = {
+            "question": answer.question.question,
+            "answer": answer.answer_text,
+            "role": interview.role,
+            "difficulty": interview.difficulty,
+        }
+        # Return the database connection to the pool while the AI works
+        db.commit()
+
+        evaluation = evaluate_interview_answer(**request)
 
         evaluation_data = evaluation.model_dump()
 

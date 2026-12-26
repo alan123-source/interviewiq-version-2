@@ -1,15 +1,9 @@
 
-from fastapi import HTTPException, status
-from pydantic import ValidationError
-from google import genai
 
-from app.core.config import settings
+from app.services.ai_client import generate_structured
 from app.schemas.evaluation import AnswerEvaluation
 
 
-client = genai.Client(
-    api_key=settings.GEMINI_API_KEY
-)
 
 
 def evaluate_interview_answer(
@@ -67,32 +61,11 @@ def evaluate_interview_answer(
     - Evaluate fairly and consistently.
     """
 
-    try:
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
-            config={
-                "response_mime_type": "application/json",
-                "response_schema": AnswerEvaluation,
-                "temperature": 0.2,
-            },
-        )
-
-        if not response.text:
-            raise ValueError("Empty response from Gemini")
-
-        return AnswerEvaluation.model_validate_json(
-            response.text
-        )
-
-    except ValidationError:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="AI returned an invalid evaluation structure",
-        )
-
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Unable to evaluate the answer using AI",
-        )
+    return generate_structured(
+        operation="answer evaluation",
+        prompt=prompt,
+        schema=AnswerEvaluation,
+        temperature=0.2,
+        failure_message="Unable to evaluate the answer using AI",
+        invalid_message="AI returned an invalid evaluation structure",
+    )

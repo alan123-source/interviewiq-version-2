@@ -1,13 +1,9 @@
 
-from fastapi import HTTPException, status
-from google import genai
-from pydantic import ValidationError
 
-from app.core.config import settings
+from app.services.ai_client import generate_structured
 from app.schemas.interview_ai import InterviewQuestionSet
 
 
-client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
 
 def generate_interview_questions(
@@ -62,49 +58,21 @@ def generate_interview_questions(
     - difficulty
     """
 
-    try:
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
-            config={
-                "response_mime_type": "application/json",
-                "response_schema": InterviewQuestionSet,
-                "temperature": 0.4,
-            },
-        )
-
-        if not response.text:
-            raise ValueError("Empty response from Gemini")
-
-        result = InterviewQuestionSet.model_validate_json(
-            response.text
-        )
-
+    def check_questions(result):
         if len(result.questions) != total_questions:
             raise ValueError("Incorrect number of generated questions")
 
-        # Validate duplicate questions
-        normalized_questions = [
-            item.question.strip().lower()
-            for item in result.questions
-        ]
+        texts = [item.question.strip().lower() for item in result.questions]
 
-        if len(set(normalized_questions)) != len(normalized_questions):
+        if len(set(texts)) != len(texts):
             raise ValueError("Duplicate questions generated")
 
-        return result
-
-    except ValidationError:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="AI returned an invalid interview question structure",
-        )
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Unable to generate interview questions using AI",
-        )
+    return generate_structured(
+        operation="question generation",
+        prompt=prompt,
+        schema=InterviewQuestionSet,
+        temperature=0.4,
+        failure_message="Unable to generate interview questions using AI",
+        invalid_message="AI returned an invalid interview question structure",
+        check=check_questions,
+    )

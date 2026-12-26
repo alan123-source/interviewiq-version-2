@@ -23,6 +23,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:8000",
     ]
 
+    AI_TIMEOUT_SECONDS: float = 60
+    AI_MAX_ATTEMPTS: int = 2
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
     RATE_LIMIT_ENABLED: bool = True
     # An evaluation still running after this long can be started again
     EVALUATION_STALE_SECONDS: int = 300
@@ -42,6 +46,17 @@ class Settings(BaseSettings):
         if any("*" in origin for origin in origins):
             raise ValueError("Wildcard origins are not allowed")
         return [origin.rstrip("/") for origin in origins]
+
+    @model_validator(mode="after")
+    def require_stale_after_ai_timeout(self):
+        # Otherwise a slow evaluation could be restarted while still running
+        longest_call = self.AI_TIMEOUT_SECONDS * self.AI_MAX_ATTEMPTS
+        if self.EVALUATION_STALE_SECONDS <= longest_call:
+            raise ValueError(
+                "EVALUATION_STALE_SECONDS must exceed "
+                "AI_TIMEOUT_SECONDS x AI_MAX_ATTEMPTS"
+            )
+        return self
 
     @model_validator(mode="after")
     def require_secure_cookie(self):

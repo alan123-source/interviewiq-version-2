@@ -46,6 +46,9 @@ def create_user_interview(
                     detail="Extract resume text before generating interview questions",
                 )
 
+        # Return the database connection to the pool while the AI works
+        db.commit()
+
         # Generate questions using Gemini
         generated_data = generate_interview_questions(
             role=role,
@@ -54,6 +57,16 @@ def create_user_interview(
             total_questions=total_questions,
             resume_text=resume_text,
         )
+
+        # The resume may have been deleted in the meantime
+        if resume_id is not None and resume_repository.get_resume_by_id(
+            db=db,
+            resume_id=resume_id,
+        ) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Resume not found",
+            )
 
         # Create interview without committing
         interview = interview_repository.create_interview(

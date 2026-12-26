@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.csrf import CSRF_HEADER_NAME, csrf_middleware
+from app.core.logging import configure_logging, log_requests
 from app.db.dependencies import get_db
 
 from app.routers.user import router as user_router
@@ -17,6 +18,8 @@ from app.routers.interview_report import router as interview_report_router
 from app.routers.recommendation import router as recommendation_router
 from app.routers.analytics import router as analytics_router
 
+configure_logging()
+
 app = FastAPI(
     title=settings.APP_NAME,
     debug=settings.DEBUG,
@@ -26,6 +29,7 @@ app = FastAPI(
 # The middleware added last runs first: CORS must wrap CSRF
 # so that the browser can read a CSRF rejection.
 app.middleware("http")(csrf_middleware)
+app.middleware("http")(log_requests)
 
 
 @app.middleware("http")

@@ -229,9 +229,25 @@ def process_resume_with_ai(
             detail="Extract resume text before AI processing",
 
         )
+    resume_text = resume.extracted_text
+    # Return the database connection to the pool while the AI works
+    db.commit()
+
     ai_data=parse_resume_with_ai(
-        resume_text=resume.extracted_text
+        resume_text=resume_text
     )
+
+    # It may have been deleted in the meantime
+    resume=resume_repository.get_resume_by_id(
+        db=db,
+        resume_id=resume_id,
+    )
+
+    if resume is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resume not found",
+        )
 
     return resume_repository.update_resume_ai_data(
         db=db,
