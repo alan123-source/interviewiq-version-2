@@ -257,8 +257,7 @@ def test_file_removed_when_saving_record_fails(client, monkeypatch, tmp_path):
 
     monkeypatch.setattr(resume_service.resume_repository, "create_resume", fail)
     _, headers = register(client, "a@example.com")
-    with pytest.raises(RuntimeError):
-        upload(client, headers, "cv.pdf")
+    assert upload(client, headers, "cv.pdf").status_code == 500
     assert list(tmp_path.iterdir()) == []
 
 

@@ -1,14 +1,10 @@
 import json
 
-from fastapi import HTTPException, status
-from google import genai
-from pydantic import ValidationError
 
-from app.core.config import settings
+from app.services.ai_client import generate_structured
 from app.schemas.resume_ai import ResumeAIData
 
 
-client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
 
 def parse_resume_with_ai(resume_text: str) -> ResumeAIData:
@@ -40,30 +36,11 @@ def parse_resume_with_ai(resume_text: str) -> ResumeAIData:
     {resume_text}
     """
 
-    try:
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
-            config={
-                "response_mime_type": "application/json",
-                "response_schema": ResumeAIData,
-                "temperature": 0.2,
-            },
-        )
-
-        if not response.text:
-            raise ValueError("Empty response from Gemini")
-
-        return ResumeAIData.model_validate_json(response.text)
-
-    except ValidationError:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="AI returned an invalid resume structure",
-        )
-
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Unable to process resume using AI",
-        )
+    return generate_structured(
+        operation="resume parsing",
+        prompt=prompt,
+        schema=ResumeAIData,
+        temperature=0.2,
+        failure_message="Unable to process resume using AI",
+        invalid_message="AI returned an invalid resume structure",
+    )

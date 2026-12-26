@@ -6,6 +6,8 @@ from app.core.config import settings
 engine=create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,
+    # Keeps emails, hashes and resume text out of logged database errors
+    hide_parameters=True,
 )
 
 SessionLocal=sessionmaker(
