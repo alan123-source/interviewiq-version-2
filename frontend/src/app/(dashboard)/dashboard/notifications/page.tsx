@@ -145,7 +145,7 @@ export default function NotificationsPage() {
             </h2>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              You're all caught up for this filter.
+              You&apos;re all caught up for this filter.
             </p>
           </div>
         ) : (
