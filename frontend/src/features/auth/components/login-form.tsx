@@ -2,7 +2,6 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { z } from "zod"
 import { Eye, EyeOff } from "lucide-react"
 
@@ -119,12 +118,6 @@ export function LoginForm() {
             Password
           </label>
 
-          <Link
-            href="/forgot-password"
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            Forgot password?
-          </Link>
         </div>
 
         <div className="relative">

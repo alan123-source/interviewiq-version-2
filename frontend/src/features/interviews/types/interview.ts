@@ -67,6 +67,48 @@ export interface InterviewReport {
 }
 
 export interface InterviewAnalytics {
-  overview: { average_score: number }
-  score_trends: { interview_id: number; average_score: number }[]
+  overview: {
+    total_interviews: number
+    completed_interviews: number
+    average_score: number
+    best_score: number
+    total_evaluated_answers: number
+  }
+  score_trends: {
+    interview_id: number
+    role: string
+    completed_at: string | null
+    average_score: number
+  }[]
+  topic_performance: {
+    topic: string
+    average_score: number
+    evaluated_answers: number
+  }[]
+  criteria_performance: { criterion: string; average_score: number }[]
+  interview_type_performance: {
+    interview_type: string
+    average_score: number
+    completed_interviews: number
+  }[]
+  difficulty_performance: {
+    difficulty: string
+    average_score: number
+    completed_interviews: number
+  }[]
+}
+
+export interface LearningRecommendation {
+  topic: string
+  priority: "High" | "Medium" | "Low"
+  reason: string
+  learning_objectives: string[]
+  suggested_exercises: string[]
+}
+
+export interface InterviewRecommendations {
+  interview_id: number
+  overall_score: number
+  recommendations: LearningRecommendation[]
+  general_advice: string[]
 }

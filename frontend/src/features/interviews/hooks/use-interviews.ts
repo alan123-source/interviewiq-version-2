@@ -22,6 +22,8 @@ export const interviewKeys = {
     [...interviewKeys.all(userId), "progress", id] as const,
   report: (userId: number, id: number) =>
     [...interviewKeys.all(userId), "report", id] as const,
+  recommendations: (userId: number, id: number) =>
+    [...interviewKeys.all(userId), "recommendations", id] as const,
   analytics: (userId: number) =>
     [...interviewKeys.all(userId), "analytics"] as const,
 }
@@ -136,5 +138,22 @@ export function useInterviewReport(id: number | null) {
             ])
             return { interview, report }
           },
+  })
+}
+
+// Pass null until the user asks: the first request calls the AI
+export function useRecommendations(id: number | null) {
+  const userId = useUserId()
+
+  return useQuery({
+    queryKey: interviewKeys.recommendations(userId ?? 0, id ?? 0),
+    queryFn:
+      userId === undefined || id === null
+        ? skipToken
+        : () => interviewService.recommendations(id),
+    // The backend stores them, so they do not change
+    staleTime: Infinity,
+    // Retrying is left to the user: each attempt may call the AI
+    retry: false,
   })
 }

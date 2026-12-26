@@ -6,6 +6,7 @@ import type {
   InterviewAnalytics,
   InterviewCreate,
   InterviewProgress,
+  InterviewRecommendations,
   InterviewReport,
   Question,
 } from "../types/interview"
@@ -67,6 +68,13 @@ export const interviewService = {
 
   report(id: number, signal?: AbortSignal) {
     return apiClient<InterviewReport>(`/interviews/${id}/report`, { signal })
+  },
+
+  // The first call for an interview generates them, which can take a while
+  recommendations(id: number) {
+    return apiClient<InterviewRecommendations>(
+      `/interviews/${id}/recommendations`
+    )
   },
 
   analytics(signal?: AbortSignal) {
