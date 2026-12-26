@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from app.db.dependencies import get_db
 from app.schemas.user import (
     CsrfTokenResponse,
+    PasswordChange,
+    ProfileUpdate,
     TokenResponse,
     UserCreate,
     UserLogin,
@@ -11,6 +13,8 @@ from app.schemas.user import (
 )
 from app.services.user_service import (
     authenticate_user,
+    change_password,
+    update_profile,
     find_user_by_id,
     login_user,
     register_user,
@@ -51,6 +55,45 @@ def get_csrf_token(
 
     response.headers["Cache-Control"] = "no-store"
     return {"csrf_token": create_csrf_token(access_token)}
+
+def set_session_cookie(response: Response, access_token: str) -> None:
+    response.set_cookie(
+        key=settings.AUTH_COOKIE_NAME,
+        value=access_token,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+        secure=settings.AUTH_COOKIE_SECURE,
+        httponly=True,
+        samesite=settings.AUTH_COOKIE_SAMESITE,
+    )
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_my_profile(
+    data: ProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return update_profile(db, current_user, data)
+
+
+@router.post("/me/password", status_code=204)
+def change_my_password(
+    data: PasswordChange,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    attempts = f"password:{current_user.id}"
+    limiter.hit(attempts, 5, LOGIN_WINDOW)
+    access_token = change_password(db, current_user, data)
+    limiter.reset(attempts)
+
+    # Keep this browser signed in; every other session ends
+    if settings.AUTH_COOKIE_NAME in request.cookies:
+        set_session_cookie(response, access_token)
+
 
 LOGIN_WINDOW = 15 * 60
 
@@ -98,15 +141,7 @@ def login(
     user, access_token = authenticate_user(db, login_data)
     limiter.reset(attempts)
 
-    response.set_cookie(
-        key=settings.AUTH_COOKIE_NAME,
-        value=access_token,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        path="/",
-        secure=settings.AUTH_COOKIE_SECURE,
-        httponly=True,
-        samesite=settings.AUTH_COOKIE_SAMESITE,
-    )
+    set_session_cookie(response, access_token)
     response.headers["Cache-Control"] = "no-store"
     return user
 

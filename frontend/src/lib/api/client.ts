@@ -12,7 +12,11 @@ const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"]
 const CSRF_EXEMPT_PATHS = ["/users", "/users/login", "/users/token"]
 
 // These replace or remove the session cookie, so the CSRF token changes
-const SESSION_PATHS = ["/users/login", "/users/logout"]
+const SESSION_PATHS = [
+  "/users/login",
+  "/users/logout",
+  "/users/me/password",
+]
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string>

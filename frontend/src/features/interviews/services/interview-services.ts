@@ -9,6 +9,7 @@ import type {
   InterviewRecommendations,
   InterviewReport,
   Question,
+  SkillGaps,
 } from "../types/interview"
 
 // No signal on state-changing requests, so that apiClient can share one
@@ -75,6 +76,10 @@ export const interviewService = {
     return apiClient<InterviewRecommendations>(
       `/interviews/${id}/recommendations`
     )
+  },
+
+  skillGaps(signal?: AbortSignal) {
+    return apiClient<SkillGaps>("/analytics/skill-gaps", { signal })
   },
 
   analytics(signal?: AbortSignal) {

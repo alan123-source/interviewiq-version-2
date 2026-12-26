@@ -1,5 +1,6 @@
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -49,3 +50,17 @@ class InterviewAnalyticsResponse(BaseModel):
     criteria_performance: list[CriteriaPerformanceItem]
     interview_type_performance: list[InterviewTypePerformanceItem]
     difficulty_performance: list[DifficultyPerformanceItem]
+
+
+class SkillGapItem(BaseModel):
+    topic: str
+    average_score: float
+    evaluated_answers: int
+    gap: float
+    priority: Literal["High", "Medium", "Strong"]
+    missing_concepts: list[str]
+
+
+class SkillGapResponse(BaseModel):
+    target_score: int
+    skills: list[SkillGapItem]

@@ -24,6 +24,8 @@ export const interviewKeys = {
     [...interviewKeys.all(userId), "report", id] as const,
   recommendations: (userId: number, id: number) =>
     [...interviewKeys.all(userId), "recommendations", id] as const,
+  skillGaps: (userId: number) =>
+    [...interviewKeys.all(userId), "skill-gaps"] as const,
   analytics: (userId: number) =>
     [...interviewKeys.all(userId), "analytics"] as const,
 }
@@ -155,5 +157,18 @@ export function useRecommendations(id: number | null) {
     staleTime: Infinity,
     // Retrying is left to the user: each attempt may call the AI
     retry: false,
+  })
+}
+
+export function useSkillGaps() {
+  const userId = useUserId()
+
+  return useQuery({
+    queryKey: interviewKeys.skillGaps(userId ?? 0),
+    queryFn:
+      userId === undefined
+        ? skipToken
+        : ({ signal }) => interviewService.skillGaps(signal),
+    refetchOnMount: "always",
   })
 }

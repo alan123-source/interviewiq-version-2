@@ -11,6 +11,7 @@ import {
   ChartNoAxesCombined,
   Settings,
   Lightbulb,
+  Target,
   X,
 } from "lucide-react"
 import { LogoutButton } from "@/features/auth/components/logout-button"
@@ -21,6 +22,7 @@ const navigation = [
   { name: "Interviews", href: "/dashboard/interviews/new", icon: MessagesSquare },
   { name: "History", href: "/dashboard/interviews/history", icon: History },
   { name: "Analytics", href: "/dashboard/analytics", icon: ChartNoAxesCombined },
+  { name: "Skill Gap", href: "/dashboard/skill-gap", icon: Target },
   { name: "Recommendations", href: "/dashboard/recommendations", icon: Lightbulb },
 ]
 

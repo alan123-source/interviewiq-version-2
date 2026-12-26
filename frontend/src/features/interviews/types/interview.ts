@@ -112,3 +112,15 @@ export interface InterviewRecommendations {
   recommendations: LearningRecommendation[]
   general_advice: string[]
 }
+
+export interface SkillGaps {
+  target_score: number
+  skills: {
+    topic: string
+    average_score: number
+    evaluated_answers: number
+    gap: number
+    priority: "High" | "Medium" | "Strong"
+    missing_concepts: string[]
+  }[]
+}

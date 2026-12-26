@@ -13,6 +13,7 @@ from app.repositories.user_repository import create_user
 from app.schemas.user import UserCreate
 from app.core.security import verify_password,create_access_token
 from app.schemas.user import UserLogin
+from app.schemas.user import PasswordChange, ProfileUpdate
 
 
 def find_user_by_email(db: Session, email: str) -> User | None:
@@ -57,7 +58,10 @@ def authenticate_user(db: Session, login_data: UserLogin) -> tuple[User, str]:
             detail="Account is inactive",
         )
 
-    access_token=create_access_token(subject=str(user.id))
+    access_token=create_access_token(
+        subject=str(user.id),
+        version=user.token_version,
+    )
     return user, access_token
 
 def login_user(db: Session, login_data: UserLogin) -> dict:
@@ -66,3 +70,36 @@ def login_user(db: Session, login_data: UserLogin) -> dict:
         "access_token":access_token,
         "token_type":"bearer",
     }
+
+
+def update_profile(db: Session, user: User, data: ProfileUpdate) -> User:
+    user.name = data.name
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def change_password(db: Session, user: User, data: PasswordChange) -> str:
+    """Returns a new access token. All earlier ones stop working."""
+    # Not 401: the session is fine, only the typed password is wrong
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
+    if data.new_password == data.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different",
+        )
+
+    user.password_hash = hash_password(data.new_password)
+    user.token_version = User.token_version + 1
+    db.commit()
+    db.refresh(user)
+
+    return create_access_token(
+        subject=str(user.id),
+        version=user.token_version,
+    )

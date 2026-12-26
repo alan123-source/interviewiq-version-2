@@ -25,6 +25,7 @@ def verify_password(
 def create_access_token(
     subject: str,
     expires_delta: timedelta | None = None,
+    version: int = 0,
 ) -> str:
     if expires_delta is None:
         expires_delta = timedelta(
@@ -36,6 +37,7 @@ def create_access_token(
     payload = {
         "sub": subject,
         "exp": expire,
+        "ver": version,
     }
 
     return jwt.encode(

@@ -62,6 +62,10 @@ def get_current_user(
     if user is None:
         raise credentials_exception
 
+    # Tokens issued before versions existed count as version 0
+    if payload.get("ver", 0) != user.token_version:
+        raise credentials_exception
+
     if not user.is_active:
         raise HTTPException(
             status_code=403,

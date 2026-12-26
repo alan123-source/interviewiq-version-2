@@ -24,6 +24,12 @@ class User(Base):
         nullable=False,
     )
 
+    # Raised on password change, which ends every older session
+    token_version: Mapped[int] = mapped_column(
+        default=0,
+        server_default="0",
+        nullable=False,
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
