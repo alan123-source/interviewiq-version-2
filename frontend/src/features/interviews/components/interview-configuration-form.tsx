@@ -7,11 +7,20 @@ import {
   interviewQuestionCounts,
   interviewTypes,
 } from "@/features/interviews/services/interview-config-options"
-import {useRouter} from "next/navigation"
+import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { useResumes } from "@/features/resumes/hooks/use-resumes"
+import { useCreateInterview } from "@/features/interviews/hooks/use-interviews"
+import type {
+  InterviewDifficulty,
+  InterviewType,
+} from "@/features/interviews/types/interview"
+
 type InterviewConfiguration = {
   targetRole: string
-  interviewType: string
-  difficulty: string
+  interviewType: InterviewType
+  difficulty: InterviewDifficulty
+  resumeId: number | null
   duration: number
   questionCount: number
 }
@@ -20,35 +29,64 @@ export function InterviewConfigurationForm() {
   const [configuration, setConfiguration] =
     useState<InterviewConfiguration>({
       targetRole: "Software Developer",
-      interviewType: "technical",
-      difficulty: "intermediate",
+      interviewType: "Technical",
+      difficulty: "Medium",
+      resumeId: null,
       duration: 30,
       questionCount: 10,
     })
 
-  const [submitted, setSubmitted] = useState(false)
+  const [roleError, setRoleError] = useState<string | null>(null)
+  const router = useRouter()
+  const resumes = useResumes()
+  const createInterview = useCreateInterview()
 
-  function updateConfiguration(
-    field: keyof InterviewConfiguration,
-    value: string | number
+  // Questions can only use a resume whose text has been extracted
+  const usableResumes =
+    resumes.data?.filter((resume) => resume.status !== "uploaded") ?? []
+  const selectedResume = usableResumes.find(
+    (resume) => resume.id === configuration.resumeId
+  )
+
+  function updateConfiguration<Field extends keyof InterviewConfiguration>(
+    field: Field,
+    value: InterviewConfiguration[Field]
   ) {
     setConfiguration((current) => ({
       ...current,
       [field]: value,
     }))
 
-    setSubmitted(false)
+    setRoleError(null)
+    createInterview.reset()
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSubmitted(true)
+    if (createInterview.isPending) return
 
-    // Configuration is currently held in local UI state.
-    // Session creation will be connected in the interview-session module.
+    const role = configuration.targetRole.trim()
+    if (role.length < 2) {
+      setRoleError("Enter a target role of at least 2 characters.")
+      return
+    }
+
+    createInterview.mutate(
+      {
+        role,
+        difficulty: configuration.difficulty,
+        interview_type: configuration.interviewType,
+        resume_id: selectedResume?.id ?? null,
+        total_questions: configuration.questionCount,
+      },
+      {
+        onSuccess: (interview) =>
+          router.push(
+            `/dashboard/interviews/session?interviewId=${interview.id}`
+          ),
+      }
+    )
   }
-
-  const router=useRouter()
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -85,6 +123,60 @@ export function InterviewConfigurationForm() {
             />
           </div>
 
+          <div>
+            <label
+              htmlFor="resume"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              Resume (optional)
+            </label>
+
+            <select
+              id="resume"
+              value={selectedResume?.id ?? ""}
+              onChange={(event) =>
+                updateConfiguration(
+                  "resumeId",
+                  event.target.value ? Number(event.target.value) : null
+                )
+              }
+              disabled={resumes.isPending}
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
+            >
+              <option value="">
+                {resumes.isPending ? "Loading resumes..." : "No resume"}
+              </option>
+              {usableResumes.map((resume) => (
+                <option key={resume.id} value={resume.id}>
+                  {resume.original_filename}
+                </option>
+              ))}
+            </select>
+
+            {resumes.isError && (
+              <p role="alert" className="mt-2 text-xs text-red-600">
+                Could not load your resumes.{" "}
+                <button
+                  type="button"
+                  onClick={() => resumes.refetch()}
+                  className="underline"
+                >
+                  Try again
+                </button>
+              </p>
+            )}
+
+            {resumes.data && usableResumes.length === 0 && (
+              <p className="mt-2 text-xs text-gray-500">
+                No processed resume yet.{" "}
+                <Link href="/dashboard/resumes" className="underline">
+                  Add or process one
+                </Link>{" "}
+                to get questions based on it.
+              </p>
+            )}
+          </div>
+
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <label
@@ -98,7 +190,10 @@ export function InterviewConfigurationForm() {
                 id="interviewType"
                 value={configuration.interviewType}
                 onChange={(event) =>
-                  updateConfiguration("interviewType", event.target.value)
+                  updateConfiguration(
+                    "interviewType",
+                    event.target.value as InterviewType
+                  )
                 }
                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
               >
@@ -122,7 +217,10 @@ export function InterviewConfigurationForm() {
                 id="difficulty"
                 value={configuration.difficulty}
                 onChange={(event) =>
-                  updateConfiguration("difficulty", event.target.value)
+                  updateConfiguration(
+                    "difficulty",
+                    event.target.value as InterviewDifficulty
+                  )
                 }
                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
               >
@@ -215,8 +313,10 @@ export function InterviewConfigurationForm() {
 
           <p className="text-gray-600">
             Difficulty:{" "}
-            <span className="font-medium capitalize text-gray-900">
-              {configuration.difficulty}
+            <span className="font-medium text-gray-900">
+              {interviewDifficulties.find(
+                (difficulty) => difficulty.value === configuration.difficulty
+              )?.label}
             </span>
           </p>
 
@@ -239,16 +339,17 @@ export function InterviewConfigurationForm() {
       <div>
         <button
           type="submit"
-          onClick={()=>router.push("/dashboard/interviews/session")}
-          className="rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2"
+          disabled={createInterview.isPending}
+          className="rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Create Practice Session
+          {createInterview.isPending
+            ? "Generating questions..."
+            : "Create Practice Session"}
         </button>
 
-        {submitted && (
-          <p role="status" className="mt-3 text-sm text-green-700">
-            Configuration saved in this page. Session creation will be
-            connected when the interview session interface is implemented.
+        {(roleError || createInterview.error) && (
+          <p role="alert" className="mt-3 text-sm text-red-600">
+            {roleError ?? createInterview.error?.message}
           </p>
         )}
       </div>

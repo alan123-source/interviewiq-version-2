@@ -1,0 +1,75 @@
+import { apiClient } from "@/lib/api/client"
+
+import type {
+  Answer,
+  Interview,
+  InterviewAnalytics,
+  InterviewCreate,
+  InterviewProgress,
+  InterviewReport,
+  Question,
+} from "../types/interview"
+
+// No signal on state-changing requests, so that apiClient can share one
+// response between identical requests made at the same time
+export const interviewService = {
+  create(data: InterviewCreate) {
+    return apiClient<Interview>("/interviews/", {
+      method: "POST",
+      body: JSON.stringify(data),
+    })
+  },
+
+  list(signal?: AbortSignal) {
+    return apiClient<Interview[]>("/interviews/", { signal })
+  },
+
+  get(id: number, signal?: AbortSignal) {
+    return apiClient<Interview>(`/interviews/${id}`, { signal })
+  },
+
+  start(id: number) {
+    return apiClient<Interview>(`/interviews/${id}/start`, { method: "PATCH" })
+  },
+
+  complete(id: number) {
+    return apiClient<Interview>(`/interviews/${id}/complete`, {
+      method: "PATCH",
+    })
+  },
+
+  questions(id: number, signal?: AbortSignal) {
+    return apiClient<Question[]>(`/interviews/${id}/questions`, { signal })
+  },
+
+  answers(id: number, signal?: AbortSignal) {
+    return apiClient<Answer[]>(`/answers/interviews/${id}`, { signal })
+  },
+
+  submitAnswer(interviewId: number, questionId: number, answerText: string) {
+    return apiClient<Answer>(
+      `/answers/interviews/${interviewId}/questions/${questionId}`,
+      { method: "POST", body: JSON.stringify({ answer_text: answerText }) }
+    )
+  },
+
+  evaluateAnswer(answerId: number) {
+    return apiClient<Answer>(`/answers/${answerId}/evaluate`, {
+      method: "POST",
+    })
+  },
+
+  progress(id: number, signal?: AbortSignal) {
+    return apiClient<InterviewProgress>(`/answers/interviews/${id}/progress`, {
+      signal,
+    })
+  },
+
+  report(id: number, signal?: AbortSignal) {
+    return apiClient<InterviewReport>(`/interviews/${id}/report`, { signal })
+  },
+
+  analytics(signal?: AbortSignal) {
+    return apiClient<InterviewAnalytics>("/analytics/interviews", { signal })
+  },
+}
