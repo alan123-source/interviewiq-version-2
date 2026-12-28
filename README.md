@@ -62,8 +62,24 @@ pytest
 # frontend/
 npm run lint
 npm run typecheck
+npm test           # component tests
 npm run build      # downloads Google Fonts, so it needs network access
 ```
+
+### End-to-end test
+
+Runs the whole journey in a browser with a local stand-in for Gemini. Create an
+empty database for it, stop anything on ports 3000, 8000 and 8765, and activate
+the backend virtual environment. Then, in `frontend/`:
+
+```bash
+npx playwright install chromium      # first time only
+export E2E_DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/interviewiq_e2e
+npm run test:e2e
+```
+
+On Windows PowerShell use `$env:E2E_DATABASE_URL="..."` instead of `export`.
+Uploaded test resumes are left in `backend/storage/`.
 
 **Warning:** `pytest` drops all tables in `TEST_DATABASE_URL` when it finishes.
 Never point it at a database you want to keep.
