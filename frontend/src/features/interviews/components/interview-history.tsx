@@ -1,11 +1,13 @@
 "use client"
 
 import Link from "next/link"
+import { useState } from "react"
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from "@/components/shared/feedback"
+import { Button } from "@/components/ui/button"
 import {
   useInterviewAnalytics,
   useInterviewProgress,
@@ -15,6 +17,9 @@ import {
   formatDate,
   formatMinutes,
 } from "@/features/interviews/services/interview-format"
+import type { InterviewListParams } from "../types/interview"
+
+const PAGE_SIZE = 10
 
 const STATUS_LABELS = {
   created: "Not started",
@@ -24,9 +29,19 @@ const STATUS_LABELS = {
 } as const
 
 export function InterviewHistory() {
-  const history = useInterviews()
+  const [status, setStatus] = useState<InterviewListParams["status"]>()
+  const [sort, setSort] = useState<"newest" | "oldest">("newest")
+  const [page, setPage] = useState(0)
+  // One extra item shows whether there is a next page
+  const history = useInterviews({
+    status,
+    sort,
+    limit: PAGE_SIZE + 1,
+    offset: page * PAGE_SIZE,
+  })
   const analytics = useInterviewAnalytics()
-  const interviews = history.data ?? []
+  const interviews = history.data?.slice(0, PAGE_SIZE) ?? []
+  const hasNext = (history.data?.length ?? 0) > PAGE_SIZE
 
   // Completed interviews have every question answered, so only the others
   // need a progress request
@@ -61,16 +76,14 @@ export function InterviewHistory() {
         <div className="rounded-2xl border border-gray-200 bg-white p-5">
           <p className="text-sm text-gray-500">Total Sessions</p>
           <p className="mt-2 text-3xl font-semibold text-gray-900">
-            {history.data ? interviews.length : "—"}
+            {analytics.data?.overview.total_interviews ?? "—"}
           </p>
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5">
           <p className="text-sm text-gray-500">Completed</p>
           <p className="mt-2 text-3xl font-semibold text-gray-900">
-            {history.data
-              ? interviews.filter((item) => item.status === "completed").length
-              : "—"}
+            {analytics.data?.overview.completed_interviews ?? "—"}
           </p>
         </div>
 
@@ -86,9 +99,45 @@ export function InterviewHistory() {
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-gray-900">
-          Previous Sessions
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-gray-900">
+            Previous Sessions
+          </h2>
+
+          <div className="flex gap-2">
+            <select
+              aria-label="Filter by status"
+              className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm"
+              value={status ?? ""}
+              onChange={(event) => {
+                setStatus(
+                  (event.target.value || undefined) as InterviewListParams["status"]
+                )
+                setPage(0)
+              }}
+            >
+              <option value="">All statuses</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort order"
+              className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as "newest" | "oldest")
+                setPage(0)
+              }}
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+          </div>
+        </div>
 
         {history.isPending && <LoadingState message="Loading your history..." />}
 
@@ -101,8 +150,12 @@ export function InterviewHistory() {
 
         {history.data?.length === 0 && (
           <EmptyState
-            title="No interviews yet"
-            description="Your practice sessions will appear here."
+            title={status || page > 0 ? "Nothing to show" : "No interviews yet"}
+            description={
+              status || page > 0
+                ? "No sessions match this view."
+                : "Your practice sessions will appear here."
+            }
           />
         )}
 
@@ -176,6 +229,29 @@ export function InterviewHistory() {
             </article>
           ))}
         </div>
+
+        {(page > 0 || hasNext) && (
+          <nav
+            aria-label="History pages"
+            className="flex items-center justify-between"
+          >
+            <Button
+              variant="outline"
+              disabled={page === 0}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </Button>
+            <span className="text-sm text-gray-500">Page {page + 1}</span>
+            <Button
+              variant="outline"
+              disabled={!hasNext || history.isPlaceholderData}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </Button>
+          </nav>
+        )}
       </section>
     </div>
   )

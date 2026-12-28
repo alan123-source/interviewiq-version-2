@@ -28,7 +28,7 @@ export function RecommendationsView() {
   const linkedId = parseInterviewId(useSearchParams().get("interviewId"))
   const [chosenId, setChosenId] = useState<number | null>(null)
   const [requestedId, setRequestedId] = useState<number | null>(null)
-  const interviews = useInterviews()
+  const interviews = useInterviews({ status: "completed" })
 
   const completed = (interviews.data ?? [])
     .filter((item) => item.status === "completed")

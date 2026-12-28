@@ -5,10 +5,13 @@ import Link from "next/link"
 import { useState } from "react"
 import { Menu, X } from "lucide-react"
 
+import { AccountLinks } from "./account-links"
+
 const navLinks = [
   { label: "Features", href: "#features" },
   { label: "How it works", href: "#how-it-works" },
   { label: "About", href: "#about" },
+  { label: "FAQ", href: "#faq" },
 ]
 
 export function LandingNavbar() {
@@ -46,21 +49,7 @@ export function LandingNavbar() {
           ))}
         </div>
 
-        <div className="hidden items-center gap-3 md:flex">
-          <Link
-            href="/login"
-            className="rounded-lg px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
-          >
-            Log in
-          </Link>
-
-          <Link
-            href="/register"
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-          >
-            Get started
-          </Link>
-        </div>
+        <AccountLinks className="hidden items-center gap-3 md:flex" />
 
         <button
           type="button"
@@ -95,23 +84,10 @@ export function LandingNavbar() {
               </Link>
             ))}
 
-            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border/60 pt-4">
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg border border-border px-4 py-2.5 text-center text-sm font-medium"
-              >
-                Log in
-              </Link>
-
-              <Link
-                href="/register"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg bg-primary px-4 py-2.5 text-center text-sm font-medium text-primary-foreground"
-              >
-                Get started
-              </Link>
-            </div>
+            <AccountLinks
+              className="mt-3 flex flex-col gap-3 border-t border-border/60 pt-4"
+              onNavigate={() => setMobileMenuOpen(false)}
+            />
           </div>
         </div>
       )}

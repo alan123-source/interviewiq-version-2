@@ -1,5 +1,7 @@
+from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+
+from fastapi import APIRouter, Depends, status, Query
 from sqlalchemy.orm import Session
 
 from app.db.dependencies import get_db
@@ -39,12 +41,24 @@ def create_interview(
 
 @router.get("/",response_model=list[InterviewResponse],)
 def get_my_interviews(
+    status_filter: Literal[
+        "created", "in_progress", "completed", "abandoned"
+    ] | None = Query(None, alias="status"),
+    interview_type: str | None = Query(None, max_length=50),
+    sort: Literal["newest", "oldest"] = "newest",
+    limit: int = Query(100, ge=1, le=101),
+    offset: int = Query(0, ge=0, le=1_000_000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     return interview_service.get_user_interviews(
         db=db,
         user_id=current_user.id,
+        status=status_filter,
+        interview_type=interview_type,
+        newest_first=sort == "newest",
+        limit=limit,
+        offset=offset,
     )
 
 

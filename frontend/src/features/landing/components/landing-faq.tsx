@@ -24,7 +24,7 @@ const faqs = [
 
 export function LandingFaq() {
   return (
-    <section className="border-t border-border/60 bg-muted/20">
+    <section id="faq" className="border-t border-border/60 bg-muted/20">
       <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6 md:py-24">
         <div className="text-center">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">

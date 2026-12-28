@@ -5,6 +5,7 @@ import type {
   Interview,
   InterviewAnalytics,
   InterviewCreate,
+  InterviewListParams,
   InterviewProgress,
   InterviewRecommendations,
   InterviewReport,
@@ -22,8 +23,16 @@ export const interviewService = {
     })
   },
 
-  list(signal?: AbortSignal) {
-    return apiClient<Interview[]>("/interviews/", { signal })
+  list(params: InterviewListParams = {}, signal?: AbortSignal) {
+    const query = new URLSearchParams()
+
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) query.set(key, String(value))
+    }
+
+    const suffix = query.size > 0 ? `?${query}` : ""
+
+    return apiClient<Interview[]>(`/interviews/${suffix}`, { signal })
   },
 
   get(id: number, signal?: AbortSignal) {

@@ -1,5 +1,5 @@
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.answer import Answer
 from datetime import datetime, timezone
@@ -95,6 +95,7 @@ def get_answers_by_interview(
 ) -> list[Answer]:
     return (
         db.query(Answer)
+        .options(joinedload(Answer.question))
         .join(Answer.question)
         .filter(
             Answer.question.has(

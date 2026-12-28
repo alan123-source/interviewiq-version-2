@@ -11,11 +11,12 @@ import {
 import { useSession } from "@/features/auth/hooks/use-session"
 
 import { interviewService } from "../services/interview-services"
-import type { InterviewCreate } from "../types/interview"
+import type { InterviewCreate, InterviewListParams } from "../types/interview"
 
 export const interviewKeys = {
   all: (userId: number) => ["interviews", userId] as const,
-  list: (userId: number) => [...interviewKeys.all(userId), "list"] as const,
+  list: (userId: number, params: InterviewListParams = {}) =>
+    [...interviewKeys.all(userId), "list", params] as const,
   session: (userId: number, id: number) =>
     [...interviewKeys.all(userId), "session", id] as const,
   progress: (userId: number, id: number) =>
@@ -49,15 +50,18 @@ export function useCreateInterview() {
   })
 }
 
-export function useInterviews() {
+export function useInterviews(params: InterviewListParams = {}) {
   const userId = useUserId()
 
   return useQuery({
-    queryKey: interviewKeys.list(userId ?? 0),
+    queryKey: interviewKeys.list(userId ?? 0, params),
     queryFn:
       userId === undefined
         ? skipToken
-        : ({ signal }) => interviewService.list(signal),
+        : ({ signal }) => interviewService.list(params, signal),
+    // Keeps the current page on screen while the next one loads
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === userId ? previous : undefined,
     refetchOnMount: "always",
   })
 }

@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, contains_eager
 
 from app.models.interview import Interview
 
@@ -49,13 +49,29 @@ def get_interview_by_id(
 def get_interviews_by_user(
     db: Session,
     user_id: int,
+    *,
+    status: str | None = None,
+    interview_type: str | None = None,
+    newest_first: bool = True,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Interview]:
-    return (
-        db.query(Interview)
-        .filter(Interview.user_id == user_id)
-        .order_by(Interview.created_at.desc())
-        .all()
+    query = db.query(Interview).filter(Interview.user_id == user_id)
+
+    if status is not None:
+        query = query.filter(Interview.status == status)
+
+    if interview_type is not None:
+        query = query.filter(Interview.interview_type == interview_type)
+
+    # The id keeps the order stable between pages
+    order = (
+        (Interview.created_at.desc(), Interview.id.desc())
+        if newest_first
+        else (Interview.created_at.asc(), Interview.id.asc())
     )
+
+    return query.order_by(*order).offset(offset).limit(limit).all()
 
 
 def update_interview_status(
@@ -110,6 +126,10 @@ def get_evaluated_answers_by_user(
         db.query(Answer)
         .join(Answer.question)
         .join(Question.interview)
+        # Fill answer.question.interview from this query, not one query each
+        .options(
+            contains_eager(Answer.question).contains_eager(Question.interview)
+        )
         .filter(
             Interview.user_id == user_id,
             Interview.status == "completed",

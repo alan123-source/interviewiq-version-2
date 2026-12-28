@@ -136,10 +136,12 @@ def get_user_interview(
 def get_user_interviews(
     db: Session,
     user_id: int,
+    **filters,
 ):
     return interview_repository.get_interviews_by_user(
         db=db,
         user_id=user_id,
+        **filters,
     )
 
 

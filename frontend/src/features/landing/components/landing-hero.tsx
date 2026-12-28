@@ -1,11 +1,11 @@
 
 import Link from "next/link"
 import {
-  ArrowRight,
   CheckCircle2,
   FileText,
   Sparkles,
 } from "lucide-react"
+import { HeroAction } from "./hero-action"
 
 export function LandingHero() {
   return (
@@ -35,13 +35,7 @@ export function LandingHero() {
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-            >
-              Start practicing
-              <ArrowRight className="size-4" />
-            </Link>
+            <HeroAction />
 
             <Link
               href="#features"

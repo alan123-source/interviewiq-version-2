@@ -124,3 +124,10 @@ export interface SkillGaps {
     missing_concepts: string[]
   }[]
 }
+
+export interface InterviewListParams {
+  status?: "created" | "in_progress" | "completed" | "abandoned"
+  sort?: "newest" | "oldest"
+  limit?: number
+  offset?: number
+}
